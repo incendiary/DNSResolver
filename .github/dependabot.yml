@@ -11,8 +11,16 @@ updates:
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: "monthly"
+    ignore:
+      # Major versions are updated by hand, so that one cannot block the rest.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
     patterns: ["*"]
     multi-ecosystem-group: "monthly"
+    ignore:
+      # Major versions are updated by hand, so that one cannot block the rest.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
