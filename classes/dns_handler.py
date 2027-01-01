@@ -150,10 +150,6 @@ class DNSHandler:
             ):
                 raise result
 
-        both_failed = all(
-            isinstance(result, BaseException) for result in (a_result, aaaa_result)
-        )
-
         # A lookup that failed now but answered on an earlier attempt uses that
         # answer. NO_DATA and NXDOMAIN are answers themselves, so they stand.
         results = []
@@ -196,8 +192,8 @@ class DNSHandler:
             if not isinstance(result, BaseException):
                 final_ips.extend(answer.host for answer in result)
 
-        # Only a kept answer is left, so the fallback has not been asked yet.
-        if failed and both_failed:
+        # Ask the fallback for a family the primary resolver never gave.
+        if failed:
             fallback_ips = await self._resolve_with_dnspython(current_domain)
             final_ips.extend(ip for ip in fallback_ips if ip not in final_ips)
 

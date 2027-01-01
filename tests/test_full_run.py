@@ -282,3 +282,24 @@ async def test_evidence_is_collected_once_across_attempts(run_dns):
         env_manager, _ = await run_dns(["example.com"], answer, "--evidence")
 
     assert collect.await_count == len(env_manager.nameservers or [None])
+
+
+async def test_the_fallback_is_asked_when_one_family_never_answers(run_dns):
+    def answer(name, rtype, _nth):
+        if name != "h.example.com":
+            return NXDOMAIN
+        if rtype == "A":
+            return ["192.0.2.10"]
+        return TIMEOUT if rtype == "AAAA" else NO_DATA
+
+    def fallback(_self, _name, rtype):
+        if rtype == "AAAA":
+            return ["2001:db8::10"]
+        return ["192.0.2.10"]
+
+    with patch.object(_SilentFallback, "resolve", fallback):
+        env_manager, _ = await run_dns(["h.example.com"], answer)
+
+    assert lines(env_manager, "h.example.com|") == [
+        "h.example.com|192.0.2.10|2001:db8::10"
+    ]
