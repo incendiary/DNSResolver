@@ -331,7 +331,8 @@ or resolving any domains. It writes the exact states and failure reasons to
 
 Microsoft's current Azure JSON URL is discovered from its confirmation page. The order is: the
 current file, then a fresh cached snapshot, then `AZURE_PINNED_URL`. The pinned file is older than
-the current one, so it is used for that run only and never cached. If all three fail, the same
+the current one, so it is used for that run only and never cached. The run warns, and the
+catalogue's `retrieved_at` is the publication date in the file's name. If all three fail, the same
 fail-closed rules apply.
 
 ### Keeping the Azure pinned URL current
