@@ -1,5 +1,7 @@
 import asyncio
+import sys
 import uuid
+from collections import Counter, defaultdict
 
 import aiodns
 
@@ -9,6 +11,8 @@ from classes.dns_constants import NO_DATA, NXDOMAIN, is_dns_error_present
 # lucky collision with a real host; all must resolve before a zone is called
 # wildcarded.
 PROBE_COUNT = 2
+# Rounds of probes lost to errors before a zone is left unmarked for the run.
+PROBE_FAILURE_LIMIT = 3
 
 
 class WildcardDetector:
@@ -31,7 +35,9 @@ class WildcardDetector:
         self.env_manager = env_manager
         self._probe_count = probe_count
         self._cache = {}
-        self._lock = asyncio.Lock()
+        self._failures = Counter()
+        # One lock per zone: a slow zone must not hold up the others.
+        self._locks = defaultdict(asyncio.Lock)
 
     @staticmethod
     def parent_zone(domain):
@@ -56,12 +62,20 @@ class WildcardDetector:
         if zone is None:
             return frozenset()
 
-        async with self._lock:
+        async with self._locks[zone]:
             if zone in self._cache:
                 return self._cache[zone]
             addresses = await self._probe_zone(zone)
             if addresses is None:  # unknown: probe again for the next name
-                return frozenset()
+                self._failures[zone] += 1
+                if self._failures[zone] < PROBE_FAILURE_LIMIT:
+                    return frozenset()
+                message = (
+                    f"Wildcard status of {zone} is unknown: its probes keep failing"
+                )
+                self.env_manager.log_error(message)
+                print(message, file=sys.stderr)  # the log is quiet by default
+                addresses = frozenset()
             self._cache[zone] = addresses
             return addresses
 

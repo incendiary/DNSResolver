@@ -1,5 +1,25 @@
 # Changelog
 
+## 4.0.1
+
+### Fixes
+
+- A CNAME whose target exists is no longer reported as a dangling CNAME or an NS takeover.
+- A takeover candidate whose address lookups time out or return SERVFAIL is retried.
+- An address found on an early attempt is kept when later attempts fail.
+- The fallback resolver is asked for an address family that is still missing on the last attempt.
+- A wildcard zone whose probes keep failing is given up after three rounds, and no longer holds up
+  other zones.
+- A Latin-1 or cp932 console no longer fails a finished run or cuts its summary short: characters it
+  cannot show are replaced.
+- The pinned Azure file is dated by its publication and announced on standard error.
+- Evidence for a finding is collected once, however often the host is retried.
+
+### Correction
+
+- 4.0.0 noted a change to the secret scan on a repository's first push. The scan now runs on pull
+  requests and weekly, not on push.
+
 ## 4.0.0
 
 Output file names and the fields in the JSON documents are unchanged. What a run accepts, finds and

@@ -230,8 +230,12 @@ async def _run(env_manager, run_id, started_at, catalogues):
     )
     _write_report(env_manager, targets, observations, manifest)
 
-    # Last, so that a closed pipe (`| head`) cannot undo a finished run.
+    # Last, so that a closed pipe (`| head`) or a console that cannot print
+    # cannot undo a finished run.
     try:
+        # Recommendations and paths need not be ASCII: replace, do not stop.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
         RunSummary(env_manager.records, env_manager.output_dir, __version__).display(
             len(env_manager.domains), len(domains_to_process)
         )
@@ -239,6 +243,8 @@ async def _run(env_manager, run_id, started_at, catalogues):
     except BrokenPipeError:
         # Point stdout at devnull so that interpreter exit stays quiet.
         os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+    except Exception as error:
+        env_manager.log_error("Unable to print the run summary: %s", error)
 
 
 def _write_report(env_manager, targets, observations, manifest):

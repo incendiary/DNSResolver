@@ -4,9 +4,11 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import logging
 import os
 import re
-from dataclasses import asdict, dataclass
+import sys
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from time import sleep
@@ -372,7 +374,18 @@ def fetch_azure_ip_ranges(output_dir: str) -> ProviderCatalogue:
         errors = [catalogue.error]
 
     try:
-        pinned = _fetch_live("azure", AZURE_PINNED_URL, _parse_azure)
+        # Date it by the file's publication, in its name, not by this download.
+        published = datetime.strptime(AZURE_PINNED_URL[-13:-5], "%Y%m%d")
+        pinned = replace(
+            _fetch_live("azure", AZURE_PINNED_URL, _parse_azure),
+            retrieved_at=_timestamp(published.replace(tzinfo=timezone.utc)),
+        )
+        message = (
+            f"Using the pinned Azure file of {published:%Y-%m-%d}: newer Azure "
+            f"ranges are missed ({'; '.join(errors)})"
+        )
+        logging.getLogger("DNSResolver").warning(message)
+        print(message, file=sys.stderr)  # the console logger is quiet by default
         # This run's copy only: caching it would replace newer data with older.
         _write_catalogue(Path(output_dir) / "azure_ip_ranges.json", pinned)
         return pinned

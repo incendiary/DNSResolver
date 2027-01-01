@@ -42,6 +42,8 @@ class DNSHandler:
 
         self.takeover_detector = TakeoverDetector(self.aiodns_resolver, env_manager)
         self.wildcard_detector = WildcardDetector(self.aiodns_resolver, env_manager)
+        # (domain, family) -> answer, kept for the attempts that follow.
+        self._answers = {}
 
     async def log_and_write_dns_error(self, domain, error, additional_message=""):
         record = Unresolved(domain, str(error), additional_message)
@@ -73,7 +75,11 @@ class DNSHandler:
             )
             return True, fallback_ips
 
-        if is_candidate:
+        # A candidate ends the retries only if the name itself answered. After a
+        # timeout or SERVFAIL its addresses are still unknown: try them again.
+        if is_candidate and (
+            final_retry or is_dns_error_present(error, [NO_DATA, NXDOMAIN])
+        ):
             return True, []
 
         if final_retry:
@@ -144,6 +150,17 @@ class DNSHandler:
             ):
                 raise result
 
+        # A lookup that failed now but answered on an earlier attempt uses that
+        # answer. NO_DATA and NXDOMAIN are answers themselves, so they stand.
+        results = []
+        for family, result in (("A", a_result), ("AAAA", aaaa_result)):
+            if not isinstance(result, BaseException):
+                self._answers[current_domain, family] = result
+            elif not is_dns_error_present(result, [NO_DATA, NXDOMAIN]):
+                result = self._answers.get((current_domain, family), result)
+            results.append(result)
+        a_result, aaaa_result = results
+
         a_error = a_result if isinstance(a_result, BaseException) else None
         aaaa_error = aaaa_result if isinstance(aaaa_result, BaseException) else None
 
@@ -153,26 +170,41 @@ class DNSHandler:
             self.env_manager.log_info(
                 f"DNS error for {current_domain}: A={a_error} | AAAA={aaaa_error}"
             )
+            # NO_DATA answers for its own family only: report the other's failure.
+            error = aaaa_error if is_dns_error_present(a_error, [NO_DATA]) else a_error
             return await self.handle_domain_resolution_errors(
-                domain_context, current_domain, a_error, final_retry=final_retry
+                domain_context, current_domain, error, final_retry=final_retry
             )
 
         # One family answering does not make the other's failure an answer: retry,
         # and if it still fails keep what was found and say it is partial.
-        for family, error in (("A", a_error), ("AAAA", aaaa_error)):
-            if error is None or is_dns_error_present(error, [NO_DATA, NXDOMAIN]):
-                continue
-            if not final_retry:
-                return False, []
-            await self.log_and_write_dns_error(
-                current_domain, error, f"Partial result: the {family} lookup failed"
-            )
+        failed = [
+            (family, error)
+            for family, error in (("A", a_error), ("AAAA", aaaa_error))
+            if error is not None
+            and not is_dns_error_present(error, [NO_DATA, NXDOMAIN])
+        ]
+        if failed and not final_retry:
+            return False, []
 
-        # IPv4 first, then IPv6 — stable ordering for the pipe-delimited output.
         final_ips = []
         for result in (a_result, aaaa_result):
             if not isinstance(result, BaseException):
                 final_ips.extend(answer.host for answer in result)
+
+        # Ask the fallback for a family the primary resolver never gave.
+        if failed:
+            fallback_ips = await self._resolve_with_dnspython(current_domain)
+            final_ips.extend(ip for ip in fallback_ips if ip not in final_ips)
+
+        for family, error in failed:
+            if not any((":" in ip) == (family == "AAAA") for ip in final_ips):
+                await self.log_and_write_dns_error(
+                    current_domain, error, f"Partial result: the {family} lookup failed"
+                )
+
+        # IPv4 first, then IPv6 — stable ordering for the pipe-delimited output.
+        final_ips.sort(key=lambda ip: ":" in ip)
 
         self.env_manager.log_info(
             f"Successfully resolved {current_domain} to {final_ips}"

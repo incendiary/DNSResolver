@@ -416,3 +416,16 @@ def test_the_pinned_file_is_never_cached(tmp_path):
     assert catalogue.usable
     assert (out / "azure_ip_ranges.json").exists()
     assert not _cache_path(str(out), "azure").exists()
+
+
+def test_the_pinned_file_is_dated_and_warned_about(tmp_path, capsys):
+    out = tmp_path / "out"
+    out.mkdir()
+    with (
+        patch("imports.cloud_ip_ranges.urlopen", side_effect=OSError("TLS failure")),
+        patch("imports.cloud_ip_ranges.sleep"),
+        patch("imports.cloud_ip_ranges._get_json", return_value=AZURE_LIVE),
+    ):
+        catalogue = fetch_azure_ip_ranges(str(out))
+    assert catalogue.retrieved_at == "2026-05-04T00:00:00Z"
+    assert "pinned Azure file of 2026-05-04" in capsys.readouterr().err
