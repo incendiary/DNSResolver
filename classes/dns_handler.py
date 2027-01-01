@@ -73,7 +73,11 @@ class DNSHandler:
             )
             return True, fallback_ips
 
-        if is_candidate:
+        # A candidate ends the retries only if the name itself answered. After a
+        # timeout or SERVFAIL its addresses are still unknown: try them again.
+        if is_candidate and (
+            final_retry or is_dns_error_present(error, [NO_DATA, NXDOMAIN])
+        ):
             return True, []
 
         if final_retry:
@@ -153,8 +157,10 @@ class DNSHandler:
             self.env_manager.log_info(
                 f"DNS error for {current_domain}: A={a_error} | AAAA={aaaa_error}"
             )
+            # NO_DATA answers for its own family only: report the other's failure.
+            error = aaaa_error if is_dns_error_present(a_error, [NO_DATA]) else a_error
             return await self.handle_domain_resolution_errors(
-                domain_context, current_domain, a_error, final_retry=final_retry
+                domain_context, current_domain, error, final_retry=final_retry
             )
 
         # One family answering does not make the other's failure an answer: retry,

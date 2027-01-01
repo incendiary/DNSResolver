@@ -12,7 +12,7 @@ import dns.exception
 import pytest
 
 import resolver
-from classes.dns_constants import NO_DATA
+from classes.dns_constants import NO_DATA, NXDOMAIN, TIMEOUT
 from classes.environment_manager import EnvironmentManager
 from tests.test_golden_run import CATALOGUES
 
@@ -109,3 +109,40 @@ async def test_cname_to_a_live_apex_without_addresses_is_not_a_takeover(run_dns)
     env_manager, _ = await run_dns(["w.example.com"], answer)
 
     assert lines(env_manager, "NS_TAKEOVER") == []
+
+
+async def test_a_dead_nameserver_does_not_end_retries_after_a_timeout(run_dns):
+    def answer(name, rtype, nth):
+        if name == "dead.example.net":
+            return NXDOMAIN
+        if name == "ns.example.net":
+            return ["192.0.2.53"]
+        if rtype == "NS":
+            return ["ns.example.net", "dead.example.net"]
+        if rtype == "A":
+            return TIMEOUT if nth == 1 else ["192.0.2.10"]
+        if rtype == "AAAA" and nth == 1:
+            return TIMEOUT
+        return NO_DATA
+
+    env_manager, _ = await run_dns(["example.com"], answer)
+
+    assert lines(env_manager, "example.com|") == ["example.com|192.0.2.10"]
+    assert len(lines(env_manager, "NS_TAKEOVER")) == 1
+
+
+@pytest.mark.parametrize("a_error", [TIMEOUT, NO_DATA])
+async def test_a_candidate_is_retried_until_the_last_attempt(run_dns, a_error):
+    def answer(name, rtype, _nth):
+        if name == "dead.example.net":
+            return NXDOMAIN
+        if rtype == "NS":
+            return ["dead.example.net"]
+        if rtype == "A":
+            return a_error
+        return TIMEOUT if rtype == "AAAA" else NO_DATA
+
+    env_manager, queries = await run_dns(["example.com"], answer)
+
+    assert queries["example.com", "AAAA"] == 3
+    assert len(lines(env_manager, "NS_TAKEOVER")) == 1
