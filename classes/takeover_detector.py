@@ -125,7 +125,13 @@ class TakeoverDetector:
                 dangling = await self.check_dangling_cname_async(
                     domain_context, target, depth + 1, chain + [target]
                 )
-                if dangling is not False:
+                # A target that is not dangling settles this name too: its own
+                # address, MX and NS lookups only follow the CNAME. A loop never
+                # reaches a target to settle it, so it is still judged here.
+                looped = target.rstrip(".").lower() in [
+                    name.rstrip(".").lower() for name in chain
+                ]
+                if dangling is not False or not looped:
                     return dangling
         except aiodns.error.DNSError as e:
             self.env_manager.log_info(f"Error querying CNAME for {current_domain}: {e}")
