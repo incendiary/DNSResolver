@@ -1,4 +1,5 @@
 import asyncio
+import sys
 import uuid
 from collections import Counter, defaultdict
 
@@ -69,9 +70,11 @@ class WildcardDetector:
                 self._failures[zone] += 1
                 if self._failures[zone] < PROBE_FAILURE_LIMIT:
                     return frozenset()
-                self.env_manager.log_error(
+                message = (
                     f"Wildcard status of {zone} is unknown: its probes keep failing"
                 )
+                self.env_manager.log_error(message)
+                print(message, file=sys.stderr)  # the log is quiet by default
                 addresses = frozenset()
             self._cache[zone] = addresses
             return addresses

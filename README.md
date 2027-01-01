@@ -307,7 +307,7 @@ Other notes:
 - Both IPv4 and IPv6 are probed, so dual-stack and IPv6-only catch-alls are matched. A probe that
   only fails (timeout, SERVFAIL, REFUSED) is retried and is not read as "no wildcard". After three
   failed rounds the zone's status is logged as unknown, and its names are left unmarked for the rest
-  of the run.
+  of the run. Such names are treated like any other, so they can reach the targets file.
 - Cloud matches inside a catch-all zone carry the same marker and are excluded from target counts:
   an address there cannot be attributed to the domain rather than to the hosting platform.
 

@@ -7,6 +7,7 @@ import json
 import logging
 import os
 import re
+import sys
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -379,11 +380,12 @@ def fetch_azure_ip_ranges(output_dir: str) -> ProviderCatalogue:
             _fetch_live("azure", AZURE_PINNED_URL, _parse_azure),
             retrieved_at=_timestamp(published.replace(tzinfo=timezone.utc)),
         )
-        logging.getLogger("DNSResolver").warning(
-            "Using the pinned Azure file of %s: newer Azure ranges are missed (%s)",
-            f"{published:%Y-%m-%d}",
-            "; ".join(errors),
+        message = (
+            f"Using the pinned Azure file of {published:%Y-%m-%d}: newer Azure "
+            f"ranges are missed ({'; '.join(errors)})"
         )
+        logging.getLogger("DNSResolver").warning(message)
+        print(message, file=sys.stderr)  # the console logger is quiet by default
         # This run's copy only: caching it would replace newer data with older.
         _write_catalogue(Path(output_dir) / "azure_ip_ranges.json", pinned)
         return pinned

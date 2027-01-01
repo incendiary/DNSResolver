@@ -418,7 +418,7 @@ def test_the_pinned_file_is_never_cached(tmp_path):
     assert not _cache_path(str(out), "azure").exists()
 
 
-def test_the_pinned_file_is_dated_and_warned_about(tmp_path, caplog):
+def test_the_pinned_file_is_dated_and_warned_about(tmp_path, capsys):
     out = tmp_path / "out"
     out.mkdir()
     with (
@@ -428,4 +428,4 @@ def test_the_pinned_file_is_dated_and_warned_about(tmp_path, caplog):
     ):
         catalogue = fetch_azure_ip_ranges(str(out))
     assert catalogue.retrieved_at == "2026-05-04T00:00:00Z"
-    assert "pinned Azure file of 2026-05-04" in caplog.text
+    assert "pinned Azure file of 2026-05-04" in capsys.readouterr().err
