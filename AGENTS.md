@@ -177,8 +177,8 @@ python3.12 -m venv .venv
 
 **Repository settings**
 
-- Branch protection requires the status checks `test`, `gitleaks`, `trufflehog`. These are *job*
-  names: requiring workflow names blocks every pull request.
+- Branch protection requires the status check `test`, which includes the gitleaks and TruffleHog
+  steps. This is a *job* name: requiring a workflow name blocks every pull request.
 - Do not write `owner/repo#123` for another repository: it creates a cross-repository link.
 
 ---
