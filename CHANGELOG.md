@@ -7,6 +7,7 @@
 - A CNAME whose target exists is no longer reported as a dangling CNAME or an NS takeover.
 - A takeover candidate whose address lookups time out or return SERVFAIL is retried.
 - An address found on an early attempt is kept when later attempts fail.
+- The fallback resolver is asked for an address family that is still missing on the last attempt.
 - A wildcard zone whose probes keep failing is given up after three rounds, and no longer holds up
   other zones.
 - A Latin-1 or cp932 console no longer fails a finished run or cuts its summary short: characters it
