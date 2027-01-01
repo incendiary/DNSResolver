@@ -163,3 +163,19 @@ async def test_an_address_from_an_early_attempt_is_kept(run_dns):
     assert queries["h.example.com", "AAAA"] == 3
     assert lines(env_manager, "h.example.com|") == ["h.example.com|192.0.2.10"]
     assert "AAAA lookup failed" in lines(env_manager, "DNS resolution error")[0]
+
+
+async def test_failing_wildcard_probes_are_given_up_for_the_zone(run_dns):
+    hosts = [f"host{number}.example.com" for number in range(40)]
+
+    def answer(name, rtype, _nth):
+        if name.startswith("host"):
+            return ["192.0.2.10"] if rtype == "A" else NO_DATA
+        return TIMEOUT  # every probe
+
+    env_manager, queries = await run_dns(hosts, answer)
+
+    probes = sum(count for (name, _), count in queries.items() if name not in hosts)
+    # Three rounds of A and AAAA, each tried once and retried twice.
+    assert probes == 18
+    assert len(lines(env_manager, "host")) == 40

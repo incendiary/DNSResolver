@@ -305,7 +305,9 @@ Other notes:
 - Results are cached per zone, so a scan costs one probe round per zone, not one per domain. Zones
   with no wildcard are probed once and then left completely untouched.
 - Both IPv4 and IPv6 are probed, so dual-stack and IPv6-only catch-alls are matched. A probe that
-  only fails (timeout, SERVFAIL, REFUSED) is retried, is not read as "no wildcard", and is not cached.
+  only fails (timeout, SERVFAIL, REFUSED) is retried and is not read as "no wildcard". After three
+  failed rounds the zone's status is logged as unknown, and its names are left unmarked for the rest
+  of the run.
 - Cloud matches inside a catch-all zone carry the same marker and are excluded from target counts:
   an address there cannot be attributed to the domain rather than to the hosting platform.
 
