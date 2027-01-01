@@ -253,7 +253,7 @@ specific region. Both are "AWS"; only one is a meaningful target.
 The end-of-run summary groups matches the same way:
 
 ```
-  CSP matches — AWS: 6  GCP: 0  Azure: 0
+  CSP matches - AWS: 6  GCP: 0  Azure: 0
     by region and service:
          4  aws  GLOBAL  CLOUDFRONT
          2  aws  GLOBAL  GLOBALACCELERATOR

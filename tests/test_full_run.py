@@ -3,7 +3,10 @@ Full runs of resolver.run() over scripted DNS answers, for behaviour that only
 shows across names and retry attempts. No network.
 """
 
+import io
+import sys
 from collections import Counter
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -179,3 +182,27 @@ async def test_failing_wildcard_probes_are_given_up_for_the_zone(run_dns):
     # Three rounds of A and AAAA, each tried once and retried twice.
     assert probes == 18
     assert len(lines(env_manager, "host")) == 40
+
+
+@pytest.mark.parametrize("encoding", ["latin-1", "cp932"])
+async def test_the_summary_prints_on_a_legacy_console(run_dns, monkeypatch, encoding):
+    console = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", console)
+
+    env_manager, _ = await run_dns(["aws.example.com"], _one_address)
+
+    assert (Path(env_manager.output_dir) / "allocator-targets-v1.json").exists()
+    assert b"Run Summary" in console.buffer.getvalue()
+
+
+async def test_a_summary_that_cannot_print_does_not_fail_the_run(run_dns):
+    with patch("resolver.RunSummary.display", side_effect=ValueError("no console")):
+        env_manager, _ = await run_dns(["aws.example.com"], _one_address)
+
+    assert (Path(env_manager.output_dir) / "allocator-targets-v1.json").exists()
+
+
+def _one_address(name, rtype, _nth):
+    if name == "aws.example.com" and rtype == "A":
+        return ["198.18.0.10"]
+    return NXDOMAIN if name != "aws.example.com" else NO_DATA
