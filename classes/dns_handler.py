@@ -42,6 +42,8 @@ class DNSHandler:
 
         self.takeover_detector = TakeoverDetector(self.aiodns_resolver, env_manager)
         self.wildcard_detector = WildcardDetector(self.aiodns_resolver, env_manager)
+        # (domain, family) -> answer, kept for the attempts that follow.
+        self._answers = {}
 
     async def log_and_write_dns_error(self, domain, error, additional_message=""):
         record = Unresolved(domain, str(error), additional_message)
@@ -147,6 +149,17 @@ class DNSHandler:
                 result, aiodns.error.DNSError
             ):
                 raise result
+
+        # A lookup that failed now but answered on an earlier attempt uses that
+        # answer. NO_DATA and NXDOMAIN are answers themselves, so they stand.
+        results = []
+        for family, result in (("A", a_result), ("AAAA", aaaa_result)):
+            if not isinstance(result, BaseException):
+                self._answers[current_domain, family] = result
+            elif not is_dns_error_present(result, [NO_DATA, NXDOMAIN]):
+                result = self._answers.get((current_domain, family), result)
+            results.append(result)
+        a_result, aaaa_result = results
 
         a_error = a_result if isinstance(a_result, BaseException) else None
         aaaa_error = aaaa_result if isinstance(aaaa_result, BaseException) else None

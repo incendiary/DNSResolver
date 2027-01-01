@@ -146,3 +146,20 @@ async def test_a_candidate_is_retried_until_the_last_attempt(run_dns, a_error):
 
     assert queries["example.com", "AAAA"] == 3
     assert len(lines(env_manager, "NS_TAKEOVER")) == 1
+
+
+async def test_an_address_from_an_early_attempt_is_kept(run_dns):
+    def answer(name, rtype, nth):
+        if name != "h.example.com":
+            return NXDOMAIN  # the wildcard probes
+        if rtype == "A":
+            return ["192.0.2.10"] if nth == 1 else TIMEOUT
+        if rtype == "AAAA":
+            return TIMEOUT
+        return NO_DATA
+
+    env_manager, queries = await run_dns(["h.example.com"], answer)
+
+    assert queries["h.example.com", "AAAA"] == 3
+    assert lines(env_manager, "h.example.com|") == ["h.example.com|192.0.2.10"]
+    assert "AAAA lookup failed" in lines(env_manager, "DNS resolution error")[0]
