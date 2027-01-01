@@ -38,7 +38,7 @@ def run_dns(tmp_path):
     CNAME target, or a DNS error code; `nth` counts that exact query.
     """
 
-    async def run(hosts, answer):
+    async def run(hosts, answer, *options):
         queries = Counter()
 
         class Scripted:
@@ -68,7 +68,14 @@ def run_dns(tmp_path):
             patch("resolver.fetch_azure_ip_ranges", return_value=CATALOGUES["azure"]),
         ):
             env_manager = EnvironmentManager(
-                argv=[str(domains), "-o", str(tmp_path / "out"), "--retries", "2"],
+                argv=[
+                    str(domains),
+                    "-o",
+                    str(tmp_path / "out"),
+                    "--retries",
+                    "2",
+                    *options,
+                ],
                 log_file=None,
             )
             await resolver.run(env_manager)
@@ -206,3 +213,72 @@ def _one_address(name, rtype, _nth):
     if name == "aws.example.com" and rtype == "A":
         return ["198.18.0.10"]
     return NXDOMAIN if name != "aws.example.com" else NO_DATA
+
+
+@pytest.mark.parametrize("encoding", ["latin-1", "cp932"])
+async def test_a_legacy_console_prints_the_whole_summary_with_findings(
+    run_dns, monkeypatch, encoding
+):
+    console = io.TextIOWrapper(io.BytesIO(), encoding=encoding)
+    monkeypatch.setattr(sys, "stdout", console)
+
+    def answer(name, rtype, _nth):
+        if name == "d.example.com":
+            return "gone.s3.amazonaws.com" if rtype == "CNAME" else NO_DATA
+        return NXDOMAIN
+
+    await run_dns(["d.example.com"], answer)
+
+    # The recommendation comes from config.json, which is not plain ASCII.
+    assert b"Output :" in console.buffer.getvalue()
+
+
+async def test_giving_up_on_a_wildcard_zone_is_shown(run_dns, capsys):
+    hosts = [f"host{number}.example.com" for number in range(3)]  # a round each
+
+    def answer(name, rtype, _nth):
+        if name in hosts:
+            return ["192.0.2.10"] if rtype == "A" else NO_DATA
+        return TIMEOUT
+
+    await run_dns(hosts, answer)
+
+    assert "example.com is unknown" in capsys.readouterr().err
+
+
+async def test_the_fallback_still_supplies_the_family_a_kept_answer_lacks(run_dns):
+    def answer(name, rtype, nth):
+        if name != "h.example.com":
+            return NXDOMAIN
+        if rtype == "A":
+            return ["192.0.2.10"] if nth == 1 else TIMEOUT
+        return TIMEOUT if rtype == "AAAA" else NO_DATA
+
+    def fallback(_self, _name, rtype):
+        if rtype == "AAAA":
+            return ["2001:db8::10"]
+        raise dns.exception.Timeout()
+
+    with patch.object(_SilentFallback, "resolve", fallback):
+        env_manager, _ = await run_dns(["h.example.com"], answer)
+
+    assert lines(env_manager, "h.example.com|") == [
+        "h.example.com|192.0.2.10|2001:db8::10"
+    ]
+    assert lines(env_manager, "DNS resolution error") == []
+
+
+async def test_evidence_is_collected_once_across_attempts(run_dns):
+    def answer(name, rtype, _nth):
+        if name == "dead.example.net":
+            return NXDOMAIN
+        if rtype == "NS":
+            return ["dead.example.net"]
+        return TIMEOUT if rtype in ("A", "AAAA") else NO_DATA
+
+    with patch(
+        "classes.takeover_detector.EvidenceCollector.perform_dns_evidence"
+    ) as collect:
+        env_manager, _ = await run_dns(["example.com"], answer, "--evidence")
+
+    assert collect.await_count == len(env_manager.nameservers or [None])

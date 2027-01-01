@@ -9,8 +9,10 @@
 - An address found on an early attempt is kept when later attempts fail.
 - A wildcard zone whose probes keep failing is given up after three rounds, and no longer holds up
   other zones.
-- The summary is plain ASCII, so a Latin-1 or cp932 console no longer fails a finished run.
-- The pinned Azure file is dated by its publication and announced with a warning.
+- A Latin-1 or cp932 console no longer fails a finished run or cuts its summary short: characters it
+  cannot show are replaced.
+- The pinned Azure file is dated by its publication and announced on standard error.
+- Evidence for a finding is collected once, however often the host is retried.
 
 ### Correction
 

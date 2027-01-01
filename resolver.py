@@ -233,6 +233,9 @@ async def _run(env_manager, run_id, started_at, catalogues):
     # Last, so that a closed pipe (`| head`) or a console that cannot print
     # cannot undo a finished run.
     try:
+        # Recommendations and paths need not be ASCII: replace, do not stop.
+        if hasattr(sys.stdout, "reconfigure"):
+            sys.stdout.reconfigure(errors="replace")
         RunSummary(env_manager.records, env_manager.output_dir, __version__).display(
             len(env_manager.domains), len(domains_to_process)
         )
