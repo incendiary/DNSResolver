@@ -150,6 +150,10 @@ class DNSHandler:
             ):
                 raise result
 
+        both_failed = all(
+            isinstance(result, BaseException) for result in (a_result, aaaa_result)
+        )
+
         # A lookup that failed now but answered on an earlier attempt uses that
         # answer. NO_DATA and NXDOMAIN are answers themselves, so they stand.
         results = []
@@ -178,20 +182,33 @@ class DNSHandler:
 
         # One family answering does not make the other's failure an answer: retry,
         # and if it still fails keep what was found and say it is partial.
-        for family, error in (("A", a_error), ("AAAA", aaaa_error)):
-            if error is None or is_dns_error_present(error, [NO_DATA, NXDOMAIN]):
-                continue
-            if not final_retry:
-                return False, []
-            await self.log_and_write_dns_error(
-                current_domain, error, f"Partial result: the {family} lookup failed"
-            )
+        failed = [
+            (family, error)
+            for family, error in (("A", a_error), ("AAAA", aaaa_error))
+            if error is not None
+            and not is_dns_error_present(error, [NO_DATA, NXDOMAIN])
+        ]
+        if failed and not final_retry:
+            return False, []
 
-        # IPv4 first, then IPv6 — stable ordering for the pipe-delimited output.
         final_ips = []
         for result in (a_result, aaaa_result):
             if not isinstance(result, BaseException):
                 final_ips.extend(answer.host for answer in result)
+
+        # Only a kept answer is left, so the fallback has not been asked yet.
+        if failed and both_failed:
+            fallback_ips = await self._resolve_with_dnspython(current_domain)
+            final_ips.extend(ip for ip in fallback_ips if ip not in final_ips)
+
+        for family, error in failed:
+            if not any((":" in ip) == (family == "AAAA") for ip in final_ips):
+                await self.log_and_write_dns_error(
+                    current_domain, error, f"Partial result: the {family} lookup failed"
+                )
+
+        # IPv4 first, then IPv6 — stable ordering for the pipe-delimited output.
+        final_ips.sort(key=lambda ip: ":" in ip)
 
         self.env_manager.log_info(
             f"Successfully resolved {current_domain} to {final_ips}"

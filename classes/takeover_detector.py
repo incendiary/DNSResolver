@@ -15,10 +15,12 @@ class TakeoverDetector:
         self.aiodns_resolver = aiodns_resolver
         self.env_manager = env_manager
         self.evidence_collector = EvidenceCollector(env_manager)
+        self._collected = set()  # (domain, reason): a retry does not repeat it
 
     async def collect_evidence(self, domain, reason, output_files):
-        if not self.env_manager.evidence:
+        if not self.env_manager.evidence or (domain, reason) in self._collected:
             return
+        self._collected.add((domain, reason))
         tasks = [
             self.evidence_collector.perform_dns_evidence(
                 domain,
