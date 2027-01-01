@@ -58,7 +58,7 @@ class RunSummary:
 
         version_str = f" v{self._version}" if self._version else ""
         print(f"\n{bar}")
-        print(f"  DNSResolver{version_str} — Run Summary")
+        print(f"  DNSResolver{version_str} - Run Summary")
         print(bar)
         print(f"  Input domains        : {total_input:>6,}")
         print(f"  Resolved             : {resolved_count:>6,}")
@@ -70,7 +70,7 @@ class RunSummary:
         if wildcard_zone_count:
             print(
                 f"    in catch-all zone  : {wildcard_zone_count:>6,}"
-                "  (zone answers for anything — unverifiable)"
+                "  (zone answers for anything - unverifiable)"
             )
         print(f"  Unresolved errors    : {unresolved_count:>6,}")
         print(f"  Failed (all retries) : {failed_count:>6,}")
@@ -80,16 +80,16 @@ class RunSummary:
             print("  No cloud-hosted addresses found.")
         else:
             print(
-                f"  [>] {csp_target_count} CLOUD-HOSTED ADDRESS(ES) — "
+                f"  [>] {csp_target_count} CLOUD-HOSTED ADDRESS(ES) - "
                 "candidate reclaim targets"
             )
         print(
-            f"  CSP matches — AWS: {aws_count}  GCP: {gcp_count}  Azure: {azure_count}"
+            f"  CSP matches - AWS: {aws_count}  GCP: {gcp_count}  Azure: {azure_count}"
         )
         if csp_wildcard_count:
             print(
                 f"    excluded (wildcard) : {csp_wildcard_count:>4}"
-                "  (catch-all zones — cannot attribute to the domain)"
+                "  (catch-all zones - cannot attribute to the domain)"
             )
         if csp_breakdown:
             print("    by region and service:")
@@ -103,7 +103,7 @@ class RunSummary:
             print("  No takeover candidates detected.")
         else:
             print(
-                f"  [!] {total_candidates} TAKEOVER CANDIDATE(S) DETECTED — REVIEW IMMEDIATELY [!]"
+                f"  [!] {total_candidates} TAKEOVER CANDIDATE(S) DETECTED - REVIEW IMMEDIATELY [!]"
             )
 
             if classified_count:
@@ -133,7 +133,7 @@ class RunSummary:
                         continue
                     print(f"    {root} -> NS: {ns.domain} (nameserver {ns.nameserver})")
                     print(
-                        "          Why    : Nameserver does not resolve — registering it gives"
+                        "          Why    : Nameserver does not resolve - registering it gives"
                     )
                     print(
                         f"                   an attacker DNS control over {root} and all its subdomains"
@@ -142,7 +142,7 @@ class RunSummary:
             if unclassified:
                 print()
                 print(
-                    f"  Unclassified dangling CNAMEs ({unclassified_count}) — investigate manually"
+                    f"  Unclassified dangling CNAMEs ({unclassified_count}) - investigate manually"
                 )
                 for root_domain, cname_target, depth, chain in unclassified:
                     print(f"    [?] {root_domain}")
@@ -152,7 +152,7 @@ class RunSummary:
                             f"          Chain ({depth} hop{'s' if depth != 1 else ''})  : {chain}"
                         )
                     print(
-                        "          Risk         : Target does not resolve — if it can be claimed,"
+                        "          Risk         : Target does not resolve - if it can be claimed,"
                     )
                     print(
                         f"                         an attacker can serve content from {root_domain}"

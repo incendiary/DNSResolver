@@ -253,7 +253,7 @@ specific region. Both are "AWS"; only one is a meaningful target.
 The end-of-run summary groups matches the same way:
 
 ```
-  CSP matches — AWS: 6  GCP: 0  Azure: 0
+  CSP matches - AWS: 6  GCP: 0  Azure: 0
     by region and service:
          4  aws  GLOBAL  CLOUDFRONT
          2  aws  GLOBAL  GLOBALACCELERATOR
@@ -305,7 +305,9 @@ Other notes:
 - Results are cached per zone, so a scan costs one probe round per zone, not one per domain. Zones
   with no wildcard are probed once and then left completely untouched.
 - Both IPv4 and IPv6 are probed, so dual-stack and IPv6-only catch-alls are matched. A probe that
-  only fails (timeout, SERVFAIL, REFUSED) is retried, is not read as "no wildcard", and is not cached.
+  only fails (timeout, SERVFAIL, REFUSED) is retried and is not read as "no wildcard". After three
+  failed rounds the zone's status is logged as unknown, and its names are left unmarked for the rest
+  of the run. Such names are treated like any other, so they can reach the targets file.
 - Cloud matches inside a catch-all zone carry the same marker and are excluded from target counts:
   an address there cannot be attributed to the domain rather than to the hosting platform.
 
@@ -329,7 +331,8 @@ or resolving any domains. It writes the exact states and failure reasons to
 
 Microsoft's current Azure JSON URL is discovered from its confirmation page. The order is: the
 current file, then a fresh cached snapshot, then `AZURE_PINNED_URL`. The pinned file is older than
-the current one, so it is used for that run only and never cached. If all three fail, the same
+the current one, so it is used for that run only and never cached. The run warns, and the
+catalogue's `retrieved_at` is the publication date in the file's name. If all three fail, the same
 fail-closed rules apply.
 
 ### Keeping the Azure pinned URL current
