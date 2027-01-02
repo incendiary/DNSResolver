@@ -74,7 +74,8 @@ records is not: check anything that compares results with 3.x.
 - Python 3.11 or later is now stated as the minimum.
 - Removed old planning documents, the matcher benchmark, the example zone file and the contract
   example files. The JSON Schemas in `contracts/` remain.
-- The secret scan passes on a repository's first push.
+- The secret scan passes on a repository's first push. Not so: the scan runs on pull requests and
+  weekly (see the 4.0.1 correction).
 
 ## Earlier releases
 
